@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b2c">
+  <meta name="description" content="Page de contact du portfolio : demandes de cours, de coaching et offres de CDD ou de CDI.">
+  <title>Me contacter · Portfolio étudiant</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="site-header">
+    <div class="wrap navigation">
+      <a class="brand" href="./index.html"><span class="brand-icon" aria-hidden="true">✳</span><span>Portfolio étudiant</span></a>
+      <nav aria-label="Navigation principale">
+        <a href="./index.html#parcours">Parcours</a>
+        <a href="./index.html#langues">Langues</a>
+        <a href="./index.html#prestations">Prestations</a>
+        <a class="nav-contact" href="./contact.html" aria-current="page">Contact</a>
+      </nav>
+    </div>
+  </header>
+  <main id="contenu" class="contact">
+    <div class="section wrap contact-grid">
+      <header class="section-heading">
+        <p class="kicker">Contact</p>
+        <h1 class="contact-title">Me contacter</h1>
+        <p>Cette page accepte les demandes de cours et de coaching, ainsi que les offres d’emploi en CDD ou en CDI.</p>
+        <div class="workflow">
+          <span aria-hidden="true">✳</span>
+          <div>
+            <strong>Mes thèmes</strong>
+            <ul class="theme-list">
+              <li>Coaching : clarifier un objectif, organiser les prochaines étapes</li>
+              <li>Cours de langue : français, anglais, chinois, russe, allemand, espagnol, arabe, lingala</li>
+              <li>Soutien scolaire pour le bac : philosophie et mathématiques</li>
+              <li>Engagement humanitaire à l’international</li>
+              <li>Karaté (ceinture noire)</li>
+            </ul>
+          </div>
+        </div>
+        <p><a class="back-link" href="./index.html">← Retour à l’accueil</a></p>
+      </header>
+
+      <form id="demande" novalidate>
+        <p class="form-note">Les champs marqués d’un * sont obligatoires. Merci d’utiliser uniquement des informations fictives pour les essais.</p>
+        <div class="form-row">
+          <label for="nom">Nom et prénom *
+            <input id="nom" name="nom" autocomplete="name" minlength="2" maxlength="80" required>
+          </label>
+          <label for="email">Votre e-mail *
+            <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+          </label>
+        </div>
+        <label for="organisation">École ou entreprise
+          <input id="organisation" name="organisation" autocomplete="organization" maxlength="120">
+        </label>
+        <label for="message">Votre demande *
+          <textarea id="message" name="message" rows="5" minlength="10" maxlength="1500" placeholder="Votre objectif, votre niveau, ou le poste proposé…" required></textarea>
+        </label>
+        <div class="form-row">
+          <label for="date_souhaitee">Date souhaitée
+            <input id="date_souhaitee" name="date_souhaitee" type="date" aria-describedby="aide-creneau">
+          </label>
+          <label for="heure_souhaitee">Heure souhaitée
+            <select id="heure_souhaitee" name="heure_souhaitee" aria-describedby="aide-creneau">
+              <option value=""></option>
+              <option>09:00</option>
+              <option>12:30</option>
+              <option>17:00</option>
+              <option>18:00</option>
+            </select>
+          </label>
+        </div>
+        <p id="aide-creneau" class="form-help">Le créneau sert seulement pour une demande de coaching (échange de 30 minutes).</p>
+        <button type="submit" class="button primary" id="envoyer">Envoyer ma demande</button>
+        <p id="retour" role="status" aria-live="polite"></p>
+        <p id="reference" class="reference" hidden>Votre référence : <strong id="reference-valeur"></strong></p>
+      </form>
+    </div>
+  </main>
+  <footer><div class="wrap footer-row"><a class="brand" href="./index.html"><span class="brand-icon" aria-hidden="true">✳</span>Portfolio étudiant</a><span>L2 ESDHEM</span><a href="#contenu">Retour en haut</a></div></footer>
+
+  <script>
+    // Production URL du nœud Webhook du workflow « TP Portfolio – Page de contact » (n8n Cloud).
+    // URL de production du workflow « TP Portfolio – Page de contact »
+    const WEBHOOK_URL = "https://mathys59918.app.n8n.cloud/webhook/contact-portfolio";
+
+    const form = document.querySelector("#demande");
+    const bouton = document.querySelector("#envoyer");
+    const retour = document.querySelector("#retour");
+    const blocReference = document.querySelector("#reference");
+    const valeurReference = document.querySelector("#reference-valeur");
+    const champDate = document.querySelector("#date_souhaitee");
+    const champs = ["nom", "email", "organisation", "message", "date_souhaitee", "heure_souhaitee"];
+
+    // Date minimum = aujourd'hui (date locale, pas UTC)
+    const aujourdHui = new Date();
+    aujourdHui.setMinutes(aujourdHui.getMinutes() - aujourdHui.getTimezoneOffset());
+    champDate.min = aujourdHui.toISOString().slice(0, 10);
+
+    function afficher(texte, reference) {
+      retour.textContent = texte;
+      valeurReference.textContent = reference || "";
+      blocReference.hidden = !reference;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      if (!WEBHOOK_URL.startsWith("https://")) {
+        afficher("Le formulaire n’est pas encore relié à n8n : l’envoi est désactivé.");
+        return;
+      }
+
+      const corps = new URLSearchParams();
+      for (const nom of champs) corps.append(nom, form.elements[nom].value.trim());
+
+      bouton.disabled = true;
+      afficher("Envoi en cours…");
+
+      try {
+        const reponse = await fetch(WEBHOOK_URL, { method: "POST", body: corps });
+        let donnees = null;
+        try { donnees = await reponse.json(); } catch { donnees = null; }
+
+        if (reponse.status === 200 && donnees && donnees.ok === true) {
+          afficher(String(donnees.message || "Demande reçue."), String(donnees.reference || ""));
+          form.reset();
+        } else if (reponse.status === 400 && donnees && donnees.message) {
+          afficher(String(donnees.message));
+        } else {
+          afficher("L’envoi a échoué. Votre message n’a pas été transmis, vous pouvez réessayer plus tard.");
+        }
+      } catch {
+        afficher("Impossible de joindre le serveur. Votre message n’a pas été transmis.");
+      } finally {
+        bouton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
